@@ -6,12 +6,14 @@ import copy
 import functools
 import http.client
 import json
+import re
 
 import deepmerge
 import docutils.parsers.rst.directives as directives
 import requests
 import sphinx.util.logging as logging
 import sphinx_mdinclude
+from sphinx_mdinclude.render import RestRenderer
 
 from sphinxcontrib.openapi import _lib2to3 as lib2to3, utils
 from sphinxcontrib.openapi.renderers import abc
@@ -197,11 +199,25 @@ _merge_mappings = deepmerge.Merger(
 ).merge
 
 
+class _LiteralTextRenderer(RestRenderer):
+    """Keep CommonMark text tokens literal when parsed as reStructuredText."""
+
+    _escapes = str.maketrans({char: "\\" + char for char in r"\*[`|"})
+
+    def text(self, text):
+        text = super().text(text).translate(self._escapes)
+        return re.sub(r"_(?!\w)", r"\\_", text)
+
+
+def _convert_commonmark(text):
+    return sphinx_mdinclude.convert(text, renderer=_LiteralTextRenderer())
+
+
 class HttpdomainRenderer(abc.RestructuredTextRenderer):
     """Render OpenAPI v3 using `sphinxcontrib-httpdomain` extension."""
 
     _markup_converters = {
-        "commonmark": sphinx_mdinclude.convert,
+        "commonmark": _convert_commonmark,
         "restructuredtext": lambda x: x,
     }
     _response_examples_for = {"200", "201", "202", "2XX"}

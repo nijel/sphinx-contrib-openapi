@@ -2,6 +2,9 @@
 
 import textwrap
 
+from docutils import nodes
+from docutils.core import publish_doctree
+
 import pytest
 
 from sphinxcontrib.openapi import renderers
@@ -422,3 +425,21 @@ def test_render_operation_caseinsensitive_method(testrenderer, method, oas_fragm
               An evidence created.
         """.rstrip()
     )
+
+
+def test_literal_commonmark_builds_without_warnings(testrenderer):
+    source = (
+        "Match [a-zA-Z_][a-zA-Z0-9_.]* in docs/screenshots/*.png. "
+        "Keep *emphasis*, [a link](https://example.com), and `a_b`."
+    )
+    tree = publish_doctree(
+        testrenderer._convert_markup(source),
+        settings_overrides={"halt_level": 2},
+    )
+    assert "[a-zA-Z_][a-zA-Z0-9_.]*" in tree.astext()
+    assert "docs/screenshots/*.png" in tree.astext()
+    assert [node.astext() for node in tree.findall(nodes.emphasis)] == ["emphasis"]
+    assert [node["refuri"] for node in tree.findall(nodes.reference)] == [
+        "https://example.com"
+    ]
+    assert [node.astext() for node in tree.findall(nodes.literal)] == ["a_b"]
